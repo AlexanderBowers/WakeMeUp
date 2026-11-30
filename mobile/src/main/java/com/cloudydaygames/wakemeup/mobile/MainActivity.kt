@@ -213,7 +213,8 @@ private fun StatusCard(
                 st.detectorRunning -> buildString {
                     append("Watching for sleep")
                     if (st.lastHeartRate > 0) append(" · HR ${st.lastHeartRate}")
-                    if (st.baselineHeartRate > 0) append(" (awake ${st.baselineHeartRate})")
+                    if (st.baselineHeartRate > 0) append(" (resting ${st.baselineHeartRate})")
+                    else if (!s.hrFlat) append(" · learning your resting heart rate")
                     append(" · quiet ${st.stillMinutes} min")
                 }
                 st.inWindow -> "In active window (Wear OS sleep signal only)"
@@ -283,6 +284,15 @@ private fun DetectionSection(s: WakeSettings, edit: ((WakeSettings) -> WakeSetti
         SwitchRow("Wear OS sleep detection", "The watch's own 'asleep' signal", s.useSystemSleepSignal) { v ->
             edit { it.copy(useSystemSleepSignal = v) }
         }
+        SwitchRow(
+            "My heart rate doesn't change much",
+            "For example, because of some medications. Uses a longer, quieter stretch of movement instead.",
+            s.hrFlat
+        ) { v -> edit { it.copy(hrFlat = v) } }
+        Text(
+            "Heart rate is compared only with your own resting rate. Calibrate it on the watch: Wake Me Up → Calibrate.",
+            style = MaterialTheme.typography.bodySmall
+        )
         HorizontalDivider()
         Text("Sensitivity", style = MaterialTheme.typography.labelLarge)
         Sensitivity.values().forEach { level ->

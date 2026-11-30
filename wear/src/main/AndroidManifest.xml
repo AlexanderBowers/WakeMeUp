@@ -40,7 +40,11 @@
             </intent-filter>
         </activity>
 
-        <!-- Heart-rate + stillness detector; runs while monitoring is on. -->
+        <activity
+            android:name=".CalibrationActivity"
+            android:exported="false" />
+
+        <!-- Heart-rate + movement detector; runs while monitoring is on. -->
         <service
             android:name=".MonitorService"
             android:exported="false"

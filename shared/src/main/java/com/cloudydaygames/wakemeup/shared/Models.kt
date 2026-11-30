@@ -53,6 +53,8 @@ data class WakeSettings(
     val useHeartRateDetector: Boolean = true,
     val useSystemSleepSignal: Boolean = true,
     val phoneAlarm: Boolean = true,
+    /** Wearer's heart rate barely changes (e.g. some medications): detect on movement only. */
+    val hrFlat: Boolean = false,
     /** Wall-clock time of the last edit; the newer copy wins when syncing. */
     val updatedAt: Long = 0L
 ) {
@@ -99,6 +101,7 @@ data class WakeSettings(
         putBoolean("useHeartRateDetector", useHeartRateDetector)
         putBoolean("useSystemSleepSignal", useSystemSleepSignal)
         putBoolean("phoneAlarm", phoneAlarm)
+        putBoolean("hrFlat", hrFlat)
         putLong("updatedAt", updatedAt)
     }
 
@@ -119,6 +122,7 @@ data class WakeSettings(
             useHeartRateDetector = m.getBoolean("useHeartRateDetector", true),
             useSystemSleepSignal = m.getBoolean("useSystemSleepSignal", true),
             phoneAlarm = m.getBoolean("phoneAlarm", true),
+            hrFlat = m.getBoolean("hrFlat", false),
             updatedAt = m.getLong("updatedAt", 0L)
         )
     }

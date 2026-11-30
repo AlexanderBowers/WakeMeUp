@@ -30,6 +30,10 @@ class PhoneDataListener : WearableListenerService() {
                 DataLayer.PATH_SETTINGS -> changed = store.saveIfNewer(WakeSettings.fromDataMap(map)) || changed
                 DataLayer.PATH_STATUS -> {
                     val incoming = WatchStatus.fromDataMap(map)
+                    appendLog(
+                        "status", incoming.updatedAt, incoming.inWindow, incoming.detectorRunning,
+                        incoming.lastHeartRate, incoming.baselineHeartRate, incoming.stillMinutes, incoming.problem
+                    )
                     if (incoming.updatedAt >= (store.loadStatus()?.updatedAt ?: 0L)) {
                         store.saveStatus(incoming)
                         changed = true
@@ -37,6 +41,7 @@ class PhoneDataListener : WearableListenerService() {
                 }
                 DataLayer.PATH_EVENT -> {
                     val event = SleepEvent.fromDataMap(map)
+                    appendLog("event", event.timeMillis, event.source, event.detail, event.isTest)
                     if (HistoryStore(this).add(event)) {
                         changed = true
                         val fresh = System.currentTimeMillis() - event.timeMillis < FRESH_MILLIS
@@ -46,6 +51,16 @@ class PhoneDataListener : WearableListenerService() {
             }
         }
         if (changed) PhoneState.changed()
+    }
+
+    /** Debug: every status/event received from the watch, in files/watch_updates.csv. */
+    private fun appendLog(kind: String, vararg fields: Any?) {
+        runCatching {
+            val f = java.io.File(filesDir, "watch_updates.csv")
+            if (!f.exists()) f.writeText("received,kind,fields...\n")
+            val now = java.time.LocalDateTime.now().withNano(0)
+            f.appendText(listOf(now, kind, *fields).joinToString(",") { it.toString().replace(',', ';') } + "\n")
+        }
     }
 
     companion object {

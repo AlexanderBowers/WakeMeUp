@@ -153,6 +153,7 @@ class MonitorService : LifecycleService(), SensorEventListener {
             sensorManager.unregisterListener(this, hr)
         }
         hrOn = on
+        if (on) hrOnSince = System.currentTimeMillis()
         DebugLog.event(this, if (on) "hr_on" else "hr_off", reason)
     }
 
@@ -169,9 +170,13 @@ class MonitorService : LifecycleService(), SensorEventListener {
                 // Short, guaranteed movement reading. (Relying on the sensor hub's batch lost
                 // most samples once the watch was in deep idle.)
                 if (accel != null) {
+                    burst = Burst(System.currentTimeMillis())
                     sensorManager.registerListener(this@MonitorService, accel, ACCEL_PERIOD_US)
                     delay(ACCEL_BURST_MS)
                     sensorManager.unregisterListener(this@MonitorService, accel)
+                    burst?.let { b -> b.stdDev()?.let { detector.onMotionReading(it, b.n, b.startMillis) } }
+                    lastBurstSamples = burst?.n ?: 0
+                    burst = null
                 }
                 if (hrOn) {
                     sensorManager.flush(this@MonitorService)
@@ -193,6 +198,10 @@ class MonitorService : LifecycleService(), SensorEventListener {
             return
         }
         detector.sensitivity = s.sensitivity
+        detector.hrFlat = s.hrFlat
+        detector.longTermRestingHr = loadRestingHr()      // may have changed via calibration
+        // Alerts from any source (e.g. the Wear OS signal): don't learn startled HR as "awake".
+        statePrefs.getLong("lastAlert", 0L).takeIf { it > 0 }?.let { detector.noteAlert(it) }
 
         val now = System.currentTimeMillis()
         val r = detector.evaluate(now)
@@ -200,7 +209,7 @@ class MonitorService : LifecycleService(), SensorEventListener {
         val m = detector.lastCompletedMinute(now)
         DebugLog.write(
             this, "tick",
-            m?.hr, m?.hrSamples ?: 0, m?.motionStdDev, m?.accelSamples ?: 0,
+            m?.hr, m?.hrSamples ?: 0, m?.motionStdDev, lastBurstSamples,
             r.quietPercent, r.baselineHr, r.recentHr, r.triggered, r.detail
         )
         if (r.triggered) {
@@ -209,9 +218,23 @@ class MonitorService : LifecycleService(), SensorEventListener {
         }
         updateRestingHr(now)
 
-        // Heart rate only when it can matter.
+        // Off-wrist: heart-rate sensor on for a while but nothing usable coming in.
+        if (hrOn && now - hrOnSince > OFF_WRIST_AFTER_MS &&
+            (detector.lastHeartRateMinute() ?: 0L) < hrOnSince / 60_000L
+        ) {
+            setHeartRate(false, "no heart-rate readings: watch off wrist?")
+            offWristUntil = now + OFF_WRIST_RETRY_MS
+            problem = "No heart rate. Is the watch on your wrist?"
+            publish(force = true)
+            return
+        }
+        if (now >= offWristUntil && problem.startsWith("No heart rate")) problem = ""
+
+        // Heart rate only when it can matter (and not while it looks off-wrist; not needed in movement-only mode).
         val sinceAwakeHr = detector.minutesSinceAwakeHr(now)
         when {
+            now < offWristUntil -> Unit
+            s.hrFlat -> setHeartRate(false, "movement-only mode")
             r.triggered -> setHeartRate(false, "alerted")
             r.settling -> setHeartRate(true, "settling (${r.quietPercent}% quiet)")
             // Stay on through a toss-and-turn as long as the window is still mostly quiet.
@@ -228,20 +251,41 @@ class MonitorService : LifecycleService(), SensorEventListener {
     private val statePrefs by lazy { getSharedPreferences("wake_me_up_watch_state", MODE_PRIVATE) }
     private var lastRestingUpdate = 0L
 
-    private fun loadRestingHr(): Double? =
-        statePrefs.getFloat("restingHr", 0f).takeIf { it > 0f }?.toDouble()
+    private fun loadRestingHr(): Double? {
+        // Earlier builds could learn sleeping HR as "awake"; discard values saved by them.
+        if (statePrefs.getInt("restingSchema", 0) < RESTING_SCHEMA) {
+            statePrefs.edit().remove("restingHr").putInt("restingSchema", RESTING_SCHEMA).apply()
+            DebugLog.event(this, "resting_hr", "cleared value from older build")
+        }
+        return statePrefs.getFloat("restingHr", 0f).takeIf { it > 0f }?.toDouble()
+    }
 
-    /** Slowly blends this session's resting awake HR into the value remembered across days. */
+    /** Slowly blends this session's (clearly awake) resting HR into the value remembered across days. */
     private fun updateRestingHr(now: Long) {
         if (now - lastRestingUpdate < RESTING_UPDATE_EVERY_MS) return
         val session = detector.sessionRestingHr() ?: return
         val old = loadRestingHr()
         val updated = if (old == null) session else old * (1 - RESTING_BLEND) + session * RESTING_BLEND
-        statePrefs.edit().putFloat("restingHr", updated.toFloat()).apply()
+        statePrefs.edit().putFloat("restingHr", updated.toFloat()).putString("restingSource", "learned").apply()
         detector.longTermRestingHr = updated
         lastRestingUpdate = now
         DebugLog.event(this, "resting_hr", "session=${session.toInt()} remembered=${updated.toInt()}")
     }
+
+    // ------------------------------------------------------------------ movement bursts
+
+    private class Burst(val startMillis: Long) {
+        var n = 0
+        private var mean = 0.0
+        private var m2 = 0.0
+        fun add(v: Double) { n++; val d = v - mean; mean += d / n; m2 += d * (v - mean) }
+        fun stdDev(): Double? = if (n >= 2) sqrt(m2 / (n - 1)) else null
+    }
+
+    @Volatile private var burst: Burst? = null
+    private var lastBurstSamples = 0
+    private var hrOnSince = 0L
+    private var offWristUntil = 0L
 
     // ------------------------------------------------------------------ sensors
 
@@ -254,7 +298,7 @@ class MonitorService : LifecycleService(), SensorEventListener {
             }
             Sensor.TYPE_ACCELEROMETER -> {
                 val (x, y, z) = event.values
-                detector.onAccelerometer(sqrt((x * x + y * y + z * z).toDouble()), t)
+                burst?.add(sqrt((x * x + y * y + z * z).toDouble()))
             }
         }
     }
@@ -358,7 +402,13 @@ class MonitorService : LifecycleService(), SensorEventListener {
         private const val ACCEL_BURST_MS = 12_000L
         private const val CHECK_WAKELOCK_MS = 25_000L
         private const val RESTING_UPDATE_EVERY_MS = 20 * 60_000L
-        private const val RESTING_BLEND = 0.2
+        /** How much one session's learned resting HR moves the remembered value. */
+        private const val RESTING_BLEND = 0.1
+        private const val RESTING_SCHEMA = 2
+        /** Heart-rate sensor on this long with no readings = probably off wrist. */
+        private const val OFF_WRIST_AFTER_MS = 3 * 60_000L
+        /** Then don't try heart rate again for this long. */
+        private const val OFF_WRIST_RETRY_MS = 15 * 60_000L
         private const val STATUS_EVERY_MS = 10 * 60_000L
 
         /** 6.25 Hz — the slowest rate this class of accelerometer supports. */

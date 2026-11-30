@@ -42,6 +42,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var modeBtn: Button
     private lateinit var patternBtn: Button
     private lateinit var bgPermBtn: Button
+    private lateinit var exactBtn: Button
+    private lateinit var restingText: TextView
     private val dayButtons = mutableMapOf<DayOfWeek, Button>()
 
     private val handler = Handler(Looper.getMainLooper())
@@ -140,10 +142,31 @@ class MainActivity : ComponentActivity() {
             edit { it.copy(vibrationPattern = all[(it.vibrationPattern.ordinal + 1) % all.size]) }
         }
 
+        restingText = label(10f).apply { alpha = 0.7f }
+        exactBtn = button("Allow exact timing", dp(160)) {
+            runCatching {
+                startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+                        .setData(android.net.Uri.parse("package:$packageName"))
+                )
+            }.onFailure {
+                startActivity(
+                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(android.net.Uri.parse("package:$packageName"))
+                )
+            }
+        }
+
         column.addView(statusText)
         column.addView(detailText)
         column.addView(toggleBtn)
         column.addView(bgPermBtn)
+        column.addView(exactBtn)
+        column.addView(sectionTitle("Your heart rate"))
+        column.addView(restingText)
+        column.addView(button("Calibrate (2 min)", dp(160)) {
+            startActivity(android.content.Intent(this, CalibrationActivity::class.java))
+        })
 
         column.addView(sectionTitle("Active hours"))
         column.addView(row(
@@ -206,7 +229,7 @@ class MainActivity : ComponentActivity() {
             st.problem.isNotEmpty() -> st.problem
             st.detectorRunning -> buildString {
                 append(if (st.lastHeartRate > 0) "HR ${st.lastHeartRate}" else "HR --")
-                if (st.baselineHeartRate > 0) append(" · awake ${st.baselineHeartRate}")
+                if (st.baselineHeartRate > 0) append(" · resting ${st.baselineHeartRate}")
                 append(" · quiet ${st.stillMinutes}m")
             }
             else -> ""
@@ -215,6 +238,15 @@ class MainActivity : ComponentActivity() {
         bgPermBtn.visibility = if (Build.VERSION.SDK_INT >= 33 && has(Manifest.permission.BODY_SENSORS) &&
             !has(Manifest.permission.BODY_SENSORS_BACKGROUND)) android.view.View.VISIBLE else android.view.View.GONE
 
+        exactBtn.visibility = if (Build.VERSION.SDK_INT >= 31 &&
+            !getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()
+        ) android.view.View.VISIBLE else android.view.View.GONE
+        val resting = CalibrationActivity.restingHr(this)
+        restingText.text = when {
+            s.hrFlat -> "Movement-only mode (set on phone)"
+            resting == null -> "Not calibrated yet. Until then, only the Wear OS sleep signal can alert."
+            else -> "Resting: ${resting.toInt()} bpm (${CalibrationActivity.restingSource(this) ?: "learned"})"
+        }
         startText.text = "From ${WakeSettings.fmt(s.startMinute)}"
         endText.text = "Until ${WakeSettings.fmt(s.endMinute)}"
         sensitivityBtn.text = s.sensitivity.label

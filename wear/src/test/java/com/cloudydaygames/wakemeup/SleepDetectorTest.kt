@@ -163,11 +163,66 @@ class SleepDetectorTest {
     fun tossingAndTurning_stillAlerts() {
         val d = SleepDetector(Sensitivity.MEDIUM)
         d.feed(0, 30, hr = 75f, motion = 1.5)          // working
-        for (m in 30 until 45) {                        // dozing, rolling over every 4th minute
-            d.feed(m, 1, hr = 63f, motion = if (m % 4 == 1) 1.5 else 0.05)
+        for (m in 30 until 46) {                        // dozing, rolling over every 6th minute
+            d.feed(m, 1, hr = 63f, motion = if (m % 6 == 1) 1.5 else 0.05)
         }
-        val r = d.evaluate(at(45))
+        val r = d.evaluate(at(46))
         assertTrue(r.detail, r.triggered)
+    }
+
+    @Test
+    fun noPersonalBaseline_noHeartRateAlert() {
+        // Very still with a low-looking heart rate, but nothing known about this wearer yet:
+        // no population numbers, so no heart-rate alert.
+        val d = SleepDetector(Sensitivity.HIGH)
+        d.feed(0, 40, hr = 52f, motion = 0.03)
+        val r = d.evaluate(at(40))
+        assertFalse(r.detail, r.triggered)
+        assertTrue(r.detail, r.detail.contains("learning"))
+    }
+
+    @Test
+    fun sleepingHeartRate_isNotLearnedAsAwake() {
+        val d = SleepDetector(Sensitivity.HIGH)
+        d.feed(0, 30, hr = 75f, motion = 1.5)                       // awake
+        for (m in 30 until 70) d.feed(m, 1, hr = 62f, motion = if (m % 6 == 0) 1.5 else 0.04)  // asleep, rolling over
+        d.feed(70, 40, hr = 76f, motion = 1.5)                      // awake again
+        val resting = d.sessionRestingHr()
+        assertTrue("resting $resting", resting != null && resting >= 72.0)
+    }
+
+    @Test
+    fun startledHeartRateAfterAlert_isNotLearned() {
+        val d = SleepDetector(Sensitivity.HIGH)
+        d.feed(0, 30, hr = 74f, motion = 1.5)
+        d.noteAlert(at(30))
+        d.feed(30, 15, hr = 110f, motion = 2.0)                    // jolted awake
+        val resting = d.sessionRestingHr()
+        assertTrue("resting $resting", resting != null && resting < 76.0)
+    }
+
+    @Test
+    fun calibratedBaseline_withSummarizedReadings_alerts() {
+        // Low-power mode: one movement reading per ~3.5-minute check, heart rate once settling.
+        val d = SleepDetector(Sensitivity.HIGH)
+        d.longTermRestingHr = 72.0                                 // from calibration
+        var t = 0L
+        while (t < 30 * 60_000L) { d.onMotionReading(0.9, 75, t); t += 210_000L }       // awake
+        while (t < 50 * 60_000L) { d.onMotionReading(0.03, 75, t); t += 210_000L }      // dozed off
+        for (s in 36 * 60 until 50 * 60) d.onHeartRate(63f, s * 1000L)
+        val r = d.evaluate(at(50))
+        assertTrue(r.detail, r.triggered)
+    }
+
+    @Test
+    fun heartRateFlatMode_usesLongerQuieterWindow() {
+        val d = SleepDetector(Sensitivity.HIGH).apply { hrFlat = true }
+        d.feed(0, 30, hr = 75f, motion = 1.5)
+        d.feed(30, 12, hr = 75f, motion = 0.04)
+        assertFalse(d.evaluate(at(42)).triggered)                   // 10-min HIGH window isn't enough
+        d.feed(42, 12, hr = 75f, motion = 0.04)
+        val r = d.evaluate(at(54))
+        assertTrue(r.detail, r.triggered)                           // 20 quiet minutes, no HR drop needed
     }
 
     @Test
