@@ -19,21 +19,23 @@ enum class VibrationPattern(val label: String, val timings: LongArray, val ampli
 }
 
 /**
- * How eager the heart-rate + stillness detector is.
+ * How eager the heart-rate + quietness detector is.
  *
- * @param stillMinutes   consecutive minutes with (almost) no wrist movement required
- * @param hrDropPercent  how far heart rate must fall below your awake baseline
- * @param motionThreshold accelerometer std-dev (m/s²) below which a minute counts as "still"
+ * @param windowMinutes   how far back the detector looks
+ * @param quietPercent    share of that window that must be quiet (tossing and turning is fine)
+ * @param hrDropPercent   how far heart rate must fall below your awake baseline
+ * @param motionThreshold accelerometer std-dev (m/s²) below which a minute counts as "quiet"
  */
 enum class Sensitivity(
     val label: String,
-    val stillMinutes: Int,
+    val windowMinutes: Int,
+    val quietPercent: Int,
     val hrDropPercent: Int,
     val motionThreshold: Double
 ) {
-    HIGH("High (alerts sooner)", 10, 5, 0.20),
-    MEDIUM("Medium", 15, 8, 0.15),
-    LOW("Low (fewer false alarms)", 25, 12, 0.10)
+    HIGH("High (alerts sooner)", 10, 75, 8, 0.20),
+    MEDIUM("Medium", 15, 80, 10, 0.15),
+    LOW("Low (fewer false alarms)", 20, 85, 12, 0.10)
 }
 
 inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
@@ -174,7 +176,7 @@ data class SleepEvent(
     }
 
     companion object {
-        const val SOURCE_DETECTOR = "Heart rate + stillness"
+        const val SOURCE_DETECTOR = "Heart rate + movement"
         const val SOURCE_SYSTEM = "Wear OS sleep detection"
         const val SOURCE_TEST = "Test alert"
 

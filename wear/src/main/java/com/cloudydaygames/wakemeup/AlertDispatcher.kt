@@ -22,16 +22,21 @@ object AlertDispatcher {
         val now = System.currentTimeMillis()
 
         if (!isTest) {
-            if (!settings.monitoringEnabled) return
-            if (!settings.isActiveAt(ZonedDateTime.now())) return
-            if (now - prefs.getLong("lastAlert", 0L) < COOLDOWN_MILLIS) {
-                Log.i(TAG, "Suppressed ($source) — in cooldown")
+            val blocked = when {
+                !settings.monitoringEnabled -> "monitoring off"
+                !settings.isActiveAt(ZonedDateTime.now()) -> "outside active window"
+                now - prefs.getLong("lastAlert", 0L) < COOLDOWN_MILLIS -> "cooldown"
+                else -> null
+            }
+            if (blocked != null) {
+                DebugLog.event(app, "alert_suppressed", "$source: $blocked")
                 return
             }
             prefs.edit().putLong("lastAlert", now).apply()
         }
 
         Log.i(TAG, "ALERT from $source: $detail")
+        DebugLog.event(app, if (isTest) "alert_test" else "alert", "$source: $detail")
         AlertPlayer.play(app, settings, if (isTest) "Test alert" else "Sleep detected")
 
         val event = SleepEvent(now, source, detail, isTest)

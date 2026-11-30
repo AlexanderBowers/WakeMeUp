@@ -214,7 +214,7 @@ private fun StatusCard(
                     append("Watching for sleep")
                     if (st.lastHeartRate > 0) append(" · HR ${st.lastHeartRate}")
                     if (st.baselineHeartRate > 0) append(" (awake ${st.baselineHeartRate})")
-                    append(" · still ${st.stillMinutes} min")
+                    append(" · quiet ${st.stillMinutes} min")
                 }
                 st.inWindow -> "In active window (Wear OS sleep signal only)"
                 else -> "Idle until ${WakeSettings.fmt(s.startMinute)}"
@@ -277,7 +277,7 @@ private fun ScheduleSection(s: WakeSettings, edit: ((WakeSettings) -> WakeSettin
 @Composable
 private fun DetectionSection(s: WakeSettings, edit: ((WakeSettings) -> WakeSettings) -> Unit) {
     Section("Detection") {
-        SwitchRow("Heart rate + stillness", "Low heart rate and no movement for a while", s.useHeartRateDetector) { v ->
+        SwitchRow("Heart rate + movement", "Lower heart rate while mostly quiet (tossing and turning is OK)", s.useHeartRateDetector) { v ->
             edit { it.copy(useHeartRateDetector = v) }
         }
         SwitchRow("Wear OS sleep detection", "The watch's own 'asleep' signal", s.useSystemSleepSignal) { v ->
@@ -287,7 +287,7 @@ private fun DetectionSection(s: WakeSettings, edit: ((WakeSettings) -> WakeSetti
         Text("Sensitivity", style = MaterialTheme.typography.labelLarge)
         Sensitivity.values().forEach { level ->
             RadioRow(
-                "${level.label}: still ${level.stillMinutes} min, HR ${level.hrDropPercent}% below awake",
+                "${level.label}: ${level.quietPercent}% quiet over ${level.windowMinutes} min, HR ${level.hrDropPercent}% below awake",
                 s.sensitivity == level
             ) { edit { it.copy(sensitivity = level) } }
         }

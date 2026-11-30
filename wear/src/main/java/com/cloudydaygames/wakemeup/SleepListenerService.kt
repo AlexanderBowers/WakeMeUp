@@ -10,6 +10,7 @@ import com.cloudydaygames.wakemeup.shared.SleepEvent
 class SleepListenerService : PassiveListenerService() {
 
     override fun onUserActivityInfoReceived(info: UserActivityInfo) {
+        DebugLog.event(this, "system_activity", info.userActivityState.toString())
         if (info.userActivityState != UserActivityState.USER_ACTIVITY_ASLEEP) return
         if (!SettingsStore(this).load().useSystemSleepSignal) return
         AlertDispatcher.trigger(this, SleepEvent.SOURCE_SYSTEM, "Wear OS reported the wearer is asleep")

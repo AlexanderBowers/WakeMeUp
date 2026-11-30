@@ -207,7 +207,7 @@ class MainActivity : ComponentActivity() {
             st.detectorRunning -> buildString {
                 append(if (st.lastHeartRate > 0) "HR ${st.lastHeartRate}" else "HR --")
                 if (st.baselineHeartRate > 0) append(" · awake ${st.baselineHeartRate}")
-                append(" · still ${st.stillMinutes}m")
+                append(" · quiet ${st.stillMinutes}m")
             }
             else -> ""
         }
