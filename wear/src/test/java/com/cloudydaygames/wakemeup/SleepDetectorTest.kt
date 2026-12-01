@@ -34,7 +34,7 @@ class SleepDetectorTest {
 
     @Test
     fun stillAtDeskWithNormalHeartRate_noAlert() {
-        val d = SleepDetector(Sensitivity.MEDIUM)
+        val d = SleepDetector(Sensitivity.MEDIUM).apply { longTermRestingHr = 75.0 }
         d.feed(0, 30, hr = 75f, motion = 1.5)   // working
         d.feed(30, 30, hr = 74f, motion = 0.05) // reading, very still, HR unchanged
         val r = d.evaluate(at(60))
@@ -43,7 +43,7 @@ class SleepDetectorTest {
 
     @Test
     fun stillWithDroppedHeartRate_alerts() {
-        val d = SleepDetector(Sensitivity.MEDIUM)
+        val d = SleepDetector(Sensitivity.MEDIUM).apply { longTermRestingHr = 75.0 }
         d.feed(0, 30, hr = 75f, motion = 1.5)   // working
         d.feed(30, 20, hr = 62f, motion = 0.05) // dozed off
         val r = d.evaluate(at(50))
@@ -61,7 +61,7 @@ class SleepDetectorTest {
 
     @Test
     fun oneFidgetIsTolerated() {
-        val d = SleepDetector(Sensitivity.MEDIUM)
+        val d = SleepDetector(Sensitivity.MEDIUM).apply { longTermRestingHr = 75.0 }
         d.feed(0, 30, hr = 75f, motion = 1.5)
         d.feed(30, 8, hr = 62f, motion = 0.05)
         d.feed(38, 1, hr = 63f, motion = 1.0)   // shifts in chair
@@ -71,7 +71,7 @@ class SleepDetectorTest {
 
     @Test
     fun afterAlert_streakRestarts() {
-        val d = SleepDetector(Sensitivity.MEDIUM)
+        val d = SleepDetector(Sensitivity.MEDIUM).apply { longTermRestingHr = 75.0 }
         d.feed(0, 30, hr = 75f, motion = 1.5)
         d.feed(30, 20, hr = 62f, motion = 0.05)
         assertTrue(d.evaluate(at(50)).triggered)
@@ -151,7 +151,7 @@ class SleepDetectorTest {
 
     @Test
     fun activityInflatedReadings_dontRaiseBaseline() {
-        val d = SleepDetector(Sensitivity.MEDIUM)
+        val d = SleepDetector(Sensitivity.MEDIUM).apply { longTermRestingHr = 75.0 }
         d.feed(0, 25, hr = 74f, motion = 1.5)          // normal desk work
         d.feed(25, 5, hr = 105f, motion = 2.5)         // carried something upstairs
         d.feed(30, 15, hr = 70f, motion = 0.05)        // sat back down, quiet, awake
@@ -161,13 +161,32 @@ class SleepDetectorTest {
 
     @Test
     fun tossingAndTurning_stillAlerts() {
-        val d = SleepDetector(Sensitivity.MEDIUM)
+        val d = SleepDetector(Sensitivity.MEDIUM).apply { longTermRestingHr = 75.0 }
         d.feed(0, 30, hr = 75f, motion = 1.5)          // working
         for (m in 30 until 46) {                        // dozing, rolling over every 6th minute
             d.feed(m, 1, hr = 63f, motion = if (m % 6 == 1) 1.5 else 0.05)
         }
         val r = d.evaluate(at(46))
         assertTrue(r.detail, r.triggered)
+    }
+
+    /** 2026-11-30 evening: uncalibrated, walking around (HR ~100), then sat down quietly at ~80. */
+    @Test
+    fun uncalibrated_sittingDownAfterActivity_noAlert() {
+        val d = SleepDetector(Sensitivity.HIGH)
+        d.feed(0, 40, hr = 99f, motion = 1.8)
+        d.feed(40, 15, hr = 80f, motion = 0.08)
+        val r = d.evaluate(at(55))
+        assertFalse(r.detail, r.triggered)
+    }
+
+    @Test
+    fun calibrated_sittingDownAfterActivity_noAlert() {
+        val d = SleepDetector(Sensitivity.HIGH).apply { longTermRestingHr = 76.0 }
+        d.feed(0, 40, hr = 99f, motion = 1.8)
+        d.feed(40, 15, hr = 80f, motion = 0.08)
+        val r = d.evaluate(at(55))
+        assertFalse(r.detail, r.triggered)
     }
 
     @Test
@@ -178,7 +197,7 @@ class SleepDetectorTest {
         d.feed(0, 40, hr = 52f, motion = 0.03)
         val r = d.evaluate(at(40))
         assertFalse(r.detail, r.triggered)
-        assertTrue(r.detail, r.detail.contains("learning"))
+        assertTrue(r.detail, r.detail.contains("calibrate"))
     }
 
     @Test
@@ -227,7 +246,7 @@ class SleepDetectorTest {
 
     @Test
     fun deskWork_alternatingTypingAndPauses_noAlert() {
-        val d = SleepDetector(Sensitivity.MEDIUM)
+        val d = SleepDetector(Sensitivity.MEDIUM).apply { longTermRestingHr = 75.0 }
         d.feed(0, 30, hr = 75f, motion = 1.5)
         // Typing / pausing every other minute; even with a lower heart rate it's not mostly quiet.
         for (m in 30 until 50) d.feed(m, 1, hr = 66f, motion = if (m % 2 == 0) 0.6 else 0.05)
@@ -237,7 +256,7 @@ class SleepDetectorTest {
 
     @Test
     fun movingRightNow_noAlert() {
-        val d = SleepDetector(Sensitivity.MEDIUM)
+        val d = SleepDetector(Sensitivity.MEDIUM).apply { longTermRestingHr = 75.0 }
         d.feed(0, 30, hr = 75f, motion = 1.5)
         d.feed(30, 13, hr = 62f, motion = 0.05)
         d.feed(43, 2, hr = 64f, motion = 1.5)          // got up

@@ -142,7 +142,7 @@ class CalibrationActivity : ComponentActivity(), SensorEventListener {
 
         fun restingHr(context: Context): Double? {
             val p = prefs(context)
-            if (p.getInt("restingSchema", 0) < 2) return null
+            if (p.getString("restingSource", null) != "calibrated") return null
             return p.getFloat("restingHr", 0f).takeIf { it > 0f }?.toDouble()
         }
 

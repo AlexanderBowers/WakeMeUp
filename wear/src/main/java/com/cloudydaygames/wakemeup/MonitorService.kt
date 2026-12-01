@@ -257,19 +257,17 @@ class MonitorService : LifecycleService(), SensorEventListener {
             statePrefs.edit().remove("restingHr").putInt("restingSchema", RESTING_SCHEMA).apply()
             DebugLog.event(this, "resting_hr", "cleared value from older build")
         }
+        // Only a calibrated value is used; learned values from earlier builds were biased high.
+        if (statePrefs.getString("restingSource", null) != "calibrated") return null
         return statePrefs.getFloat("restingHr", 0f).takeIf { it > 0f }?.toDouble()
     }
 
-    /** Slowly blends this session's (clearly awake) resting HR into the value remembered across days. */
+    /** Logs (doesn't use) the HR of awake readings, which are usually taken while moving. For tuning only. */
     private fun updateRestingHr(now: Long) {
         if (now - lastRestingUpdate < RESTING_UPDATE_EVERY_MS) return
         val session = detector.sessionRestingHr() ?: return
-        val old = loadRestingHr()
-        val updated = if (old == null) session else old * (1 - RESTING_BLEND) + session * RESTING_BLEND
-        statePrefs.edit().putFloat("restingHr", updated.toFloat()).putString("restingSource", "learned").apply()
-        detector.longTermRestingHr = updated
         lastRestingUpdate = now
-        DebugLog.event(this, "resting_hr", "session=${session.toInt()} remembered=${updated.toInt()}")
+        DebugLog.event(this, "awake_hr", "awake readings p25=${session.toInt()} calibrated=${loadRestingHr()?.toInt()}")
     }
 
     // ------------------------------------------------------------------ movement bursts

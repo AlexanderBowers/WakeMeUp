@@ -196,8 +196,10 @@ class SleepDetector(var sensitivity: Sensitivity) {
         val windowHr = w.minutes.mapNotNull { it.hr }
         val recentHr = if (windowHr.isNotEmpty()) windowHr.average() else null
 
-        val session = sessionRestingHr(start)
-        val baseline = longTermRestingHr ?: session
+        // Only a calibrated resting rate. Readings the watch can take on its own while you're
+        // awake are almost always taken while moving, so a learned value comes out too high
+        // and makes ordinary sitting look like a sleepy drop (seen 2026-11-30 evening).
+        val baseline = longTermRestingHr
 
         val quietPct = (w.quietShare * 100).roundToInt()
         fun result(triggered: Boolean, detail: String) = Result(
@@ -214,7 +216,7 @@ class SleepDetector(var sensitivity: Sensitivity) {
             return result(true, "Quiet $quietPct% over $len min (movement-only mode)")
         }
 
-        if (baseline == null) return result(false, "Quiet $quietPct%, still learning your resting heart rate")
+        if (baseline == null) return result(false, "Quiet $quietPct%, calibrate to enable heart-rate detection")
         if (recentHr == null || windowHr.size < MIN_WINDOW_HR_MINUTES) return result(false, "Quiet $quietPct%, waiting for heart rate")
 
         val limit = baseline * (1 - sensitivity.hrDropPercent / 100.0)

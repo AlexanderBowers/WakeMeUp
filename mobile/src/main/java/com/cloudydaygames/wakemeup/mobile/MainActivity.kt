@@ -214,7 +214,7 @@ private fun StatusCard(
                     append("Watching for sleep")
                     if (st.lastHeartRate > 0) append(" · HR ${st.lastHeartRate}")
                     if (st.baselineHeartRate > 0) append(" (resting ${st.baselineHeartRate})")
-                    else if (!s.hrFlat) append(" · learning your resting heart rate")
+                    else if (!s.hrFlat) append(" · calibrate on the watch to enable heart-rate detection")
                     append(" · quiet ${st.stillMinutes} min")
                 }
                 st.inWindow -> "In active window (Wear OS sleep signal only)"
