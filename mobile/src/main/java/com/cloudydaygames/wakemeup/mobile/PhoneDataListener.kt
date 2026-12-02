@@ -9,6 +9,7 @@ import com.cloudydaygames.wakemeup.shared.WatchStatus
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.DataMapItem
+import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -51,6 +52,13 @@ class PhoneDataListener : WearableListenerService() {
             }
         }
         if (changed) PhoneState.changed()
+    }
+
+    override fun onMessageReceived(event: MessageEvent) {
+        if (event.path == DataLayer.MSG_DISMISS) {
+            PhoneAlarm.stop(this, notifyWatch = false)
+            appendLog("dismissed_on_watch")
+        }
     }
 
     /** Debug: every status/event received from the watch, in files/watch_updates.csv. */

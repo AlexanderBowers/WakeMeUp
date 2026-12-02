@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var patternBtn: Button
     private lateinit var bgPermBtn: Button
     private lateinit var exactBtn: Button
+    private lateinit var persistBtn: Button
     private lateinit var restingText: TextView
     private val dayButtons = mutableMapOf<DayOfWeek, Button>()
 
@@ -193,7 +194,10 @@ class MainActivity : ComponentActivity() {
         column.addView(sectionTitle("Sensitivity"))
         column.addView(sensitivityBtn)
 
+        persistBtn = button("", dp(160)) { edit { it.copy(persistentAlarm = !it.persistentAlarm) } }
+
         column.addView(sectionTitle("Alert"))
+        column.addView(persistBtn)
         column.addView(modeBtn)
         column.addView(patternBtn)
         column.addView(button("Test alert", dp(150)) {
@@ -252,7 +256,8 @@ class MainActivity : ComponentActivity() {
         sensitivityBtn.text = s.sensitivity.label
         modeBtn.text = s.alertMode.label
         patternBtn.text = "Pattern: ${s.vibrationPattern.label}"
-        patternBtn.isEnabled = s.alertMode != AlertMode.SOUND_ONLY
+        persistBtn.text = if (s.persistentAlarm) "Until I dismiss (max)" else "Short alert"
+        patternBtn.isEnabled = s.alertMode != AlertMode.SOUND_ONLY && !s.persistentAlarm
         dayButtons.forEach { (day, btn) -> btn.alpha = if (s.isDayActive(day)) 1f else 0.35f }
     }
 

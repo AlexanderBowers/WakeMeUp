@@ -10,6 +10,8 @@
     <!-- Health Services' system "asleep" signal. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Lets the wake-up alarm take over the watch screen. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -42,6 +44,20 @@
 
         <activity
             android:name=".CalibrationActivity"
+            android:exported="false" />
+
+        <!-- Full-screen "Wake up! / I'm awake" alarm screen. -->
+        <activity
+            android:name=".WatchAlarmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:showWhenLocked="true"
+            android:taskAffinity=""
+            android:turnScreenOn="true" />
+
+        <receiver
+            android:name=".AlarmDismissReceiver"
             android:exported="false" />
 
         <!-- Heart-rate + movement detector; runs while monitoring is on. -->

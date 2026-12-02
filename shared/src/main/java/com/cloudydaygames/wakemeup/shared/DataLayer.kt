@@ -29,6 +29,8 @@ object DataLayer {
     const val PATH_EVENT = "/wakemeup/event"
     const val MSG_TEST_ALERT = "/wakemeup/test_alert"
     const val MSG_REQUEST_STATUS = "/wakemeup/request_status"
+    /** "I'm awake" pressed on one device: stop the alarm on the other. Sent both ways. */
+    const val MSG_DISMISS = "/wakemeup/dismiss"
 
     /** Declared in the watch app's res/values/wear.xml. */
     const val CAPABILITY_WATCH_APP = "wakemeup_watch_app"

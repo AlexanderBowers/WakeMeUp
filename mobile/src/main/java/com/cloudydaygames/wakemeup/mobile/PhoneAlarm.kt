@@ -31,7 +31,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationCompat
+import com.cloudydaygames.wakemeup.shared.DataLayer
+import com.cloudydaygames.wakemeup.shared.SettingsStore
 import com.cloudydaygames.wakemeup.shared.SleepEvent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+
+/** App-lifetime scope for fire-and-forget Data Layer messages. */
+val PhoneScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
 /**
  * Rings the phone when the watch detects sleep: an "insistent" alarm-sound notification
@@ -42,6 +51,8 @@ object PhoneAlarm {
     private const val CHANNEL_ID = "sleep_alarm_v1"
     const val NOTIFICATION_ID = 4001
     private const val TIMEOUT_MS = 2 * 60_000L
+    /** With "keep alarming until I dismiss": same safety stop as the watch. */
+    private const val PERSISTENT_TIMEOUT_MS = 30 * 60_000L
 
     fun ring(context: Context, event: SleepEvent) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -69,15 +80,22 @@ object PhoneAlarm {
             .setContentIntent(fullScreen)
             .addAction(0, "I'm awake", dismiss)
             .setAutoCancel(true)
-            .setTimeoutAfter(TIMEOUT_MS)
+            .setTimeoutAfter(if (SettingsStore(context).load().persistentAlarm) PERSISTENT_TIMEOUT_MS else TIMEOUT_MS)
             .build()
             .apply { flags = flags or Notification.FLAG_INSISTENT }
 
         nm.notify(NOTIFICATION_ID, notification)
     }
 
-    fun stop(context: Context) {
-        context.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+    /** "I'm awake": silence the phone and (unless the watch told us) stop the watch alarm too. */
+    fun stop(context: Context, notifyWatch: Boolean = true) {
+        val app = context.applicationContext
+        app.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
+        if (notifyWatch) {
+            PhoneScope.launch {
+                DataLayer.sendMessage(app, DataLayer.CAPABILITY_WATCH_APP, DataLayer.MSG_DISMISS)
+            }
+        }
     }
 
     /** False on Android 14+ if the user hasn't allowed full-screen alarms for this app. */

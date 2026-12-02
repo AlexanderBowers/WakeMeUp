@@ -307,11 +307,16 @@ private fun DetectionSection(s: WakeSettings, edit: ((WakeSettings) -> WakeSetti
 @Composable
 private fun AlertSection(s: WakeSettings, edit: ((WakeSettings) -> WakeSettings) -> Unit, onTestPhone: () -> Unit) {
     Section("Alerts") {
+        SwitchRow(
+            "Keep alarming until I dismiss",
+            "Full-strength vibration (and sound, if on) until you tap \"I'm awake\". For heavy sleepers.",
+            s.persistentAlarm
+        ) { v -> edit { it.copy(persistentAlarm = v) } }
         Text("On the watch", style = MaterialTheme.typography.labelLarge)
         AlertMode.values().forEach { mode ->
             RadioRow(mode.label, s.alertMode == mode) { edit { it.copy(alertMode = mode) } }
         }
-        if (s.alertMode != AlertMode.SOUND_ONLY) {
+        if (s.alertMode != AlertMode.SOUND_ONLY && !s.persistentAlarm) {
             Text("Vibration pattern", style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 VibrationPattern.values().forEach { p ->

@@ -21,6 +21,7 @@ class SettingsStore(context: Context) {
         useSystemSleepSignal = prefs.getBoolean("useSystemSleepSignal", true),
         phoneAlarm = prefs.getBoolean("phoneAlarm", true),
         hrFlat = prefs.getBoolean("hrFlat", false),
+        persistentAlarm = prefs.getBoolean("persistentAlarm", true),
         updatedAt = prefs.getLong("updatedAt", 0L)
     )
 
@@ -37,6 +38,7 @@ class SettingsStore(context: Context) {
             .putBoolean("useSystemSleepSignal", s.useSystemSleepSignal)
             .putBoolean("phoneAlarm", s.phoneAlarm)
             .putBoolean("hrFlat", s.hrFlat)
+            .putBoolean("persistentAlarm", s.persistentAlarm)
             .putLong("updatedAt", s.updatedAt)
             .apply()
     }

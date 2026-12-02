@@ -28,6 +28,7 @@ class WatchDataListener : WearableListenerService() {
             DataLayer.MSG_TEST_ALERT ->
                 AlertDispatcher.trigger(this, SleepEvent.SOURCE_TEST, "Sent from phone", isTest = true)
             DataLayer.MSG_REQUEST_STATUS -> Monitoring.publishStatus(this)
+            DataLayer.MSG_DISMISS -> AlertPlayer.stop(this, notifyOther = false, reason = "dismissed on phone")
         }
     }
 }
